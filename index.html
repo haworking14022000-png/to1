@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dân số Bắc Trung Bộ - Hành trình & Dữ liệu</title>
+    
+    <!-- Libraries -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --mountain-bg: #064e3b;
+            --midland-bg: #115e59;
+            --coastal-bg: #075985;
+            --accent: #fde047;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            scroll-behavior: smooth;
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* Interactive Map Section */
+        #map {
+            height: 600px;
+            width: 100%;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+
+        /* Sidebar Navigation */
+        .nav-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+        .nav-dot.active {
+            background: #0d9488;
+            transform: scale(1.5);
+        }
+
+        /* Storytelling Sections */
+        .story-section {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            transition: background-color 1s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .content-card {
+            max-width: 600px;
+            opacity: 0;
+            transform: translateY(50px);
+            transition: all 1s ease;
+            z-index: 20;
+        }
+
+        .show .content-card {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Population Dots Animation */
+        .pop-dot {
+            position: absolute;
+            background: var(--accent);
+            border-radius: 50%;
+            opacity: 0.6;
+            animation: pulse 2s infinite;
+            pointer-events: none;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.6; }
+            50% { transform: scale(1.5); opacity: 0.2; }
+            100% { transform: scale(1); opacity: 0.6; }
+        }
+
+        /* Label styling for islands */
+        .island-label {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            font-weight: 800;
+            color: #ef4444;
+            text-shadow: 1px 1px 2px white;
+            font-size: 14px;
+        }
+
+        /* Custom Popup Style */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            padding: 0;
+            overflow: hidden;
+        }
+        .leaflet-popup-content {
+            margin: 0;
+            width: 280px !important;
+        }
+
+        /* Section Backgrounds */
+        #section-mountain { background-color: var(--mountain-bg); }
+        #section-midland { background-color: var(--midland-bg); }
+        #section-coastal { background-color: var(--coastal-bg); }
+
+        /* Floating Nav */
+        .floating-nav {
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Floating Navigation -->
+    <div class="floating-nav">
+        <a href="#map-container" class="nav-dot active" title="Bản đồ"></a>
+        <a href="#section-mountain" class="nav-dot" title="Vùng núi"></a>
+        <a href="#section-midland" class="nav-dot" title="Trung du"></a>
+        <a href="#section-coastal" class="nav-dot" title="Ven biển"></a>
+    </div>
+
+    <!-- Header -->
+    <header class="py-12 px-6 text-center bg-white">
+        <h1 class="text-4xl md:text-6xl font-extrabold text-slate-800 mb-4 uppercase">Dân số Bắc Trung Bộ</h1>
+        <p class="text-lg text-slate-500 max-w-2xl mx-auto italic">Khám phá sự phân bố dân cư và đặc điểm địa kinh tế của khu vực dải đất miền Trung đầy nắng gió.</p>
+    </header>
+
+    <!-- Section 1: Interactive Map -->
+    <section id="map-container" class="py-12 px-6 max-w-7xl mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            <div class="lg:col-span-1 space-y-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="text-xl font-bold text-slate-800 mb-2">Chỉ dẫn bản đồ</h3>
+                    <p class="text-sm text-slate-500 mb-4">Màu sắc thể hiện mật độ dân số (người/km²)</p>
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-3"><span class="w-4 h-4 rounded bg-[#fef08a]"></span> <span class="text-sm">Thấp (< 150)</span></div>
+                        <div class="flex items-center gap-3"><span class="w-4 h-4 rounded bg-[#fde047]"></span> <span class="text-sm">Trung bình (150 - 250)</span></div>
+                        <div class="flex items-center gap-3"><span class="w-4 h-4 rounded bg-[#eab308]"></span> <span class="text-sm">Cao (> 250)</span></div>
+                    </div>
+                </div>
+                <div id="province-quick-info" class="bg-teal-600 p-6 rounded-2xl shadow-lg text-white transition-all duration-500">
+                    <h4 class="text-lg font-bold">Vùng Bắc Trung Bộ</h4>
+                    <p class="text-sm opacity-90 mt-2">Click vào từng tỉnh trên bản đồ để xem chi tiết dữ liệu dân số.</p>
+                </div>
+            </div>
+            <div class="lg:col-span-3">
+                <div id="map"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 2: Mountain -->
+    <section id="section-mountain" class="story-section">
+        <div id="mountain-particles"></div>
+        <div class="content-card bg-white/10 backdrop-blur-md p-10 rounded-3xl border border-white/20 text-white shadow-2xl">
+            <span class="text-yellow-400 font-bold tracking-widest uppercase text-sm">Giai đoạn 1</span>
+            <h2 class="text-4xl font-extrabold mt-2 mb-6">Vùng Núi Phía Tây</h2>
+            <div class="space-y-4 text-lg opacity-90">
+                <p>Khu vực giáp biên giới Lào với địa hình chủ yếu là đồi núi dốc, hiểm trở.</p>
+                <ul class="list-disc list-inside space-y-2">
+                    <li>Giao thông kết nối còn nhiều hạn chế.</li>
+                    <li>Mật độ dân số cực thấp, phân bố theo các bản làng.</li>
+                    <li>Nơi sinh sống của nhiều dân tộc thiểu số: Thái, Mường, Bru-Vân Kiều.</li>
+                </ul>
+            </div>
+            <div class="mt-10 flex items-center gap-4">
+                <div class="text-center">
+                    <span class="text-3xl font-bold text-yellow-400" id="count-mt">0</span>
+                    <p class="text-xs uppercase opacity-70">người/km²</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 3: Midland -->
+    <section id="section-midland" class="story-section">
+        <div class="content-card bg-white p-10 rounded-3xl text-slate-800 shadow-2xl">
+            <span class="text-teal-600 font-bold tracking-widest uppercase text-sm">Giai đoạn 2</span>
+            <h2 class="text-4xl font-extrabold mt-2 mb-6">Vùng Trung Du</h2>
+            <p class="text-lg text-slate-600 mb-6">Vùng chuyển tiếp giữa núi cao và đồng bằng. Địa hình chủ yếu là đồi thấp, bồn địa.</p>
+            <div class="bg-slate-100 p-6 rounded-xl border-l-4 border-teal-500">
+                <p class="italic text-slate-700">"Mật độ dân cư bắt đầu tăng dần, tập trung tại các thung lũng và khu vực trồng cây công nghiệp."</p>
+            </div>
+            <div class="mt-8">
+                <div class="w-full bg-slate-200 h-4 rounded-full overflow-hidden">
+                    <div id="density-bar" class="bg-teal-500 h-full w-0 transition-all duration-1000"></div>
+                </div>
+                <p class="text-right text-sm font-bold mt-2 text-teal-600">Mật độ: <span id="count-mid">100</span> người/km²</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 4: Coastal -->
+    <section id="section-coastal" class="story-section">
+        <div id="coastal-waves" class="absolute bottom-0 w-full h-32 opacity-20 bg-white"></div>
+        <div class="content-card bg-white p-10 rounded-3xl text-slate-800 shadow-2xl">
+            <span class="text-blue-600 font-bold tracking-widest uppercase text-sm">Giai đoạn 3</span>
+            <h2 class="text-4xl font-extrabold mt-2 mb-6">Đồng Bằng Ven Biển</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <p class="text-lg text-slate-600 mb-4">Đây là khu vực tập trung dân cư đông đúc nhất dải miền Trung nhờ đất phù sa màu mỡ và kinh tế biển phát triển.</p>
+                    <div class="space-y-3">
+                        <div class="flex justify-between border-b pb-2">
+                            <span>Tỉ lệ thành thị</span>
+                            <span class="font-bold text-blue-600">25.5%</span>
+                        </div>
+                        <div class="flex justify-between border-b pb-2">
+                            <span>Kinh tế trọng điểm</span>
+                            <span class="font-bold text-blue-600">Du lịch - Cảng biển</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center justify-center bg-blue-50 rounded-2xl p-4">
+                    <span class="text-6xl font-black text-blue-600" id="count-coast">0</span>
+                    <p class="font-bold text-blue-800">người/km²</p>
+                    <p class="text-xs text-blue-400 mt-2">Mật độ trung bình khu vực</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-slate-900 text-white py-12 px-6 text-center">
+        <p class="opacity-80 mb-2">Hoàng Sa, Trường Sa là của Việt Nam</p>
+        <p class="opacity-40 text-xs">© 2024 Dữ liệu Dân số Bắc Trung Bộ - Project by Senior Dev</p>
+    </footer>
+
+    <script>
+        // DỮ LIỆU TỈNH THÀNH (BẮC TRUNG BỘ)
+        const provinceData = {
+            "Thanh Hóa": { population: 3720000, density: 334, urbanRate: 23.5, ethnic: "Kinh, Thái, Mường", coords: [19.8067, 105.7852], color: "#eab308" },
+            "Nghệ An": { population: 3410000, density: 207, urbanRate: 18.2, ethnic: "Kinh, Thái, Thổ", coords: [19.2319, 104.9108], color: "#fde047" },
+            "Hà Tĩnh": { population: 1320000, density: 221, urbanRate: 21.0, ethnic: "Kinh", coords: [18.3357, 105.9036], color: "#fde047" },
+            "Quảng Bình": { population: 910000, density: 114, urbanRate: 20.5, ethnic: "Kinh, Bru-Vân Kiều", coords: [17.4735, 106.5962], color: "#fef08a" },
+            "Quảng Trị": { population: 650000, density: 137, urbanRate: 31.0, ethnic: "Kinh, Bru-Vân Kiều", coords: [16.7420, 107.1855], color: "#fef08a" },
+            "Thừa Thiên Huế": { population: 1160000, density: 233, urbanRate: 54.0, ethnic: "Kinh, Tà Ôi, Cơ Tu", coords: [16.4637, 107.5909], color: "#fde047" }
+        };
+
+        const islandData = [
+            { name: "Hoàng Sa", coords: [16.5, 112.0] },
+            { name: "Trường Sa", coords: [10.0, 114.5] }
+        ];
+
+        // KHỞI TẠO BẢN ĐỒ - TẬP TRUNG VÀO BẮC TRUNG BỘ
+        const map = L.map('map', {
+            scrollWheelZoom: false
+        }).setView([18.5, 106.5], 7); 
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        // Hiển thị các tỉnh Bắc Trung Bộ
+        Object.entries(provinceData).forEach(([name, data]) => {
+            const circle = L.circle(data.coords, {
+                color: data.color,
+                fillColor: data.color,
+                fillOpacity: 0.7,
+                radius: Math.sqrt(data.population) * 25
+            }).addTo(map);
+
+            circle.on('mouseover', function() {
+                this.setStyle({ fillOpacity: 1, weight: 3, color: '#000' });
+            });
+
+            circle.on('mouseout', function() {
+                this.setStyle({ fillOpacity: 0.7, weight: 2, color: data.color });
+            });
+
+            circle.on('click', function(e) {
+                const infoBox = document.getElementById('province-quick-info');
+                infoBox.innerHTML = `
+                    <h4 class="text-2xl font-black">${name}</h4>
+                    <p class="text-sm mt-1">Dân số: <b>${(data.population/1000000).toFixed(2)} triệu</b></p>
+                    <p class="text-sm">Mật độ: <b>${data.density} người/km²</b></p>
+                `;
+                
+                const popupContent = `
+                    <div class="p-4 bg-white">
+                        <h3 class="text-lg font-bold text-slate-800 border-b pb-2 mb-3">${name}</h3>
+                        <div class="space-y-1 mb-4 text-xs">
+                            <p><b>Dân tộc:</b> ${data.ethnic}</p>
+                            <p><b>Tỉ lệ thành thị:</b> ${data.urbanRate}%</p>
+                        </div>
+                        <canvas id="miniChart" width="200" height="200"></canvas>
+                    </div>
+                `;
+                
+                circle.bindPopup(popupContent).openPopup();
+
+                setTimeout(() => {
+                    const ctx = document.getElementById('miniChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Thành thị', 'Nông thôn'],
+                            datasets: [{
+                                data: [data.urbanRate, 100 - data.urbanRate],
+                                backgroundColor: ['#0d9488', '#e2e8f0'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+                            cutout: '70%'
+                        }
+                    });
+                }, 100);
+            });
+        });
+
+        // CHỈ HIỆN TÊN HOÀNG SA & TRƯỜNG SA
+        islandData.forEach(island => {
+            L.marker(island.coords, { 
+                icon: L.divIcon({ className: 'hidden' }) // Marker ẩn
+            }).addTo(map)
+              .bindTooltip(island.name, { 
+                  permanent: true, 
+                  direction: 'center', 
+                  className: 'island-label' 
+              });
+        });
+
+        // LOGIC CUỘN TRANG (SCROLL STORYTELLING)
+        const observerOptions = { threshold: 0.5 };
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('show');
+                    updateNav(entry.target.id);
+                    triggerAnimations(entry.target.id);
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.story-section').forEach(section => observer.observe(section));
+
+        function updateNav(id) {
+            document.querySelectorAll('.nav-dot').forEach(dot => {
+                dot.classList.toggle('active', dot.getAttribute('href') === `#${id}`);
+            });
+        }
+
+        function triggerAnimations(id) {
+            if (id === 'section-mountain') {
+                animateNumber('count-mt', 0, 45, 2000);
+                generateDots('mountain-particles', 20);
+            } else if (id === 'section-midland') {
+                document.getElementById('density-bar').style.width = '45%';
+                animateNumber('count-mid', 100, 160, 2000);
+            } else if (id === 'section-coastal') {
+                animateNumber('count-coast', 0, 221, 2000);
+                generateDots('coastal-waves', 60);
+            }
+        }
+
+        function animateNumber(id, start, end, duration) {
+            let obj = document.getElementById(id);
+            if(!obj) return;
+            let range = end - start;
+            let startTime = new Date().getTime();
+            let endTime = startTime + duration;
+            let timer = setInterval(() => {
+                let now = new Date().getTime();
+                let remaining = Math.max((endTime - now) / duration, 0);
+                let value = Math.round(end - (remaining * range));
+                obj.innerHTML = value;
+                if (value == end) clearInterval(timer);
+            }, 50);
+        }
+
+        function generateDots(containerId, count) {
+            const container = document.getElementById(containerId);
+            if(!container || container.children.length > 0) return;
+            for(let i=0; i<count; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'pop-dot';
+                const size = Math.random() * 10 + 5;
+                dot.style.width = `${size}px`;
+                dot.style.height = `${size}px`;
+                dot.style.left = `${Math.random() * 100}%`;
+                dot.style.top = `${Math.random() * 100}%`;
+                dot.style.animationDelay = `${Math.random() * 2}s`;
+                container.appendChild(dot);
+            }
+        }
+    </script>
+</body>
+</html>
